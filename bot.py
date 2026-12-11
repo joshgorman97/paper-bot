@@ -134,8 +134,9 @@ def signal(cfg, candles, position, cooldown_until):
         return None, {}
 
     if cfg.get("mode") == "regime":
+        band = trend * (1 - cfg.get("exit_buffer_pct", 0) / 100)
         if position:
-            return ("exit", {"why": "regime"}) if close < trend else (None, {})
+            return ("exit", {"why": "regime"}) if close < band else (None, {})
         if candles[i].t < cooldown_until:
             return None, {}
         return ("enter", {"atr": a}) if close > trend else (None, {})
@@ -320,6 +321,7 @@ def backtest(cfg):
 
     state = default_state(cfg)
     pending, pending_atr, curve = {}, {}, []
+    in_market = 0
     last = {p: c[-1].c for p, c in data.items()}
 
     for ts in sorted(timeline):
@@ -349,6 +351,8 @@ def backtest(cfg):
                 pending[pair], pending_atr[pair] = "buy", info["atr"]
             elif action == "exit":
                 pending[pair] = "sell"
+        if state["positions"]:
+            in_market += 1
         curve.append(equity(state, prices))
 
     start = cfg["starting_cash"]
@@ -373,6 +377,7 @@ def backtest(cfg):
     wins = len([p for p in pnls if p > 0])
 
     print(f"candles        {len(curve)}")
+    print(f"in market      {in_market / len(curve) * 100:.1f}% of days")
     print(f"start / end    {start:.2f} -> {end:.2f} GBP")
     print(f"total return   {(end / start - 1) * 100:+.2f}%")
     print(f"buy & hold     {(bench_close / bench_open - 1) * 100:+.2f}%")
