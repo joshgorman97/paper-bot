@@ -128,6 +128,18 @@ def channel(candles, i, lookback):
 def signal(cfg, candles, position, cooldown_until):
     i = len(candles) - 1
     close = candles[i].c
+    trend = ema([c.c for c in candles], cfg["trend_ema"])[i]
+    a = atr(candles, cfg["atr_period"])[i]
+    if trend is None or a is None:
+        return None, {}
+
+    if cfg.get("mode") == "regime":
+        if position:
+            return ("exit", {"why": "regime"}) if close < trend else (None, {})
+        if candles[i].t < cooldown_until:
+            return None, {}
+        return ("enter", {"atr": a}) if close > trend else (None, {})
+
     if position:
         _, exit_low = channel(candles, i, cfg["exit_lookback"])
         if exit_low is not None and close < exit_low:
@@ -135,14 +147,13 @@ def signal(cfg, candles, position, cooldown_until):
         return None, {}
     if candles[i].t < cooldown_until:
         return None, {}
-    series = ema([c.c for c in candles], cfg["trend_ema"])
-    trend, prior = series[i], series[max(0, i - 10)]
-    a = atr(candles, cfg["atr_period"])[i]
     upper, _ = channel(candles, i, cfg["entry_lookback"])
-    if trend is None or a is None or upper is None:
+    if upper is None:
         return None, {}
-    if cfg.get("require_rising") and (prior is None or trend <= prior):
-        return None, {}
+    if cfg.get("require_rising"):
+        prior = ema([c.c for c in candles], cfg["trend_ema"])[max(0, i - 10)]
+        if prior is None or trend <= prior:
+            return None, {}
     if close > upper and close > trend:
         return "enter", {"atr": a}
     return None, {}
