@@ -1,4 +1,5 @@
 """Paper trading bot for Kraken GBP pairs. No keys, no real money.
+Backtest data comes from Coinbase, live prices from Kraken.
 Usage: python bot.py backtest | python bot.py run
 """
 import json
@@ -11,6 +12,7 @@ import urllib.request
 from dataclasses import dataclass
 
 API = "https://api.kraken.com/0/public"
+COINBASE = "https://api.exchange.coinbase.com"
 STATE = "state.json"
 
 
@@ -29,21 +31,24 @@ def load_config():
         return json.load(fh)
 
 
-def _get(path, params):
-    url = f"{API}/{path}?" + urllib.parse.urlencode(params)
+def _fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "paper-bot/1.0"})
     last = None
     for attempt in range(4):
         try:
             with urllib.request.urlopen(req, timeout=20) as resp:
-                payload = json.loads(resp.read().decode())
-            if payload.get("error"):
-                raise RuntimeError(payload["error"])
-            return payload["result"]
+                return json.loads(resp.read().decode())
         except Exception as exc:
             last = exc
             time.sleep(2 ** attempt)
     raise RuntimeError(f"request failed: {last}")
+
+
+def _get(path, params):
+    payload = _fetch(f"{API}/{path}?" + urllib.parse.urlencode(params))
+    if payload.get("error"):
+        raise RuntimeError(payload["error"])
+    return payload["result"]
 
 
 def fetch_ohlc(pair, interval):
@@ -53,25 +58,29 @@ def fetch_ohlc(pair, interval):
             for r in res[key][:-1]]
 
 
-def history(pair, interval, days):
-    """Pages history forward from `days` ago."""
-    start = int(time.time()) - days * 86400
+def cb_symbol(pair):
+    base = pair.replace("GBP", "")
+    return f"{'BTC' if base == 'XBT' else base}-GBP"
+
+
+def history(pair, days):
+    """Daily candles from Coinbase, oldest first."""
+    sym = cb_symbol(pair)
+    now = int(time.time())
+    start = now - days * 86400
     out, seen = [], set()
-    while len(out) < 5000:
-        res = _get("OHLC", {"pair": pair, "interval": interval, "since": start})
-        key = next(k for k in res if k != "last")
-        rows = res[key]
-        if not rows:
-            break
+    while start < now:
+        end = min(start + 300 * 86400, now)
+        stamp = lambda ts: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
+        rows = _fetch(f"{COINBASE}/products/{sym}/candles?granularity=86400"
+                      f"&start={stamp(start)}&end={stamp(end)}")
         for r in rows:
             t = int(r[0])
             if t not in seen:
                 seen.add(t)
-                out.append(Candle(t, float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[6])))
-        if int(res["last"]) <= start:
-            break
-        start = out[-1].t + interval * 60
-        time.sleep(1)
+                out.append(Candle(t, float(r[3]), float(r[2]), float(r[1]), float(r[4]), float(r[5])))
+        start = end
+        time.sleep(0.4)
     out.sort(key=lambda c: c.t)
     return out[:-1]
 
@@ -287,7 +296,7 @@ def run_once(cfg):
 
 
 def backtest(cfg):
-    data = {p: history(p, cfg["interval_minutes"], cfg["history_days"]) for p in cfg["pairs"]}
+    data = {p: history(p, cfg["history_days"]) for p in cfg["pairs"]}
     warm = max(cfg["trend_ema"], cfg["entry_lookback"], cfg["atr_period"]) + 12
     timeline = {}
     for pair, candles in data.items():
