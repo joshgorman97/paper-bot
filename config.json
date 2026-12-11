@@ -13,8 +13,9 @@
   "entry_lookback": 30,
   "exit_lookback": 20,
   "trend_ema": 200,
+  "exit_buffer_pct": 4.0,
   "require_rising": false,
-  "cooldown_candles": 10,
+  "cooldown_candles": 20,
   "taker_fee_pct": 0.40,
   "slippage_pct": 0.05,
   "min_notional": 5.0
