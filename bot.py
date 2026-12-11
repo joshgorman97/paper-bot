@@ -53,6 +53,29 @@ def fetch_ohlc(pair, interval):
             for r in res[key][:-1]]
 
 
+def history(pair, interval, days):
+    """Pages history forward from `days` ago."""
+    start = int(time.time()) - days * 86400
+    out, seen = [], set()
+    while len(out) < 5000:
+        res = _get("OHLC", {"pair": pair, "interval": interval, "since": start})
+        key = next(k for k in res if k != "last")
+        rows = res[key]
+        if not rows:
+            break
+        for r in rows:
+            t = int(r[0])
+            if t not in seen:
+                seen.add(t)
+                out.append(Candle(t, float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[6])))
+        if int(res["last"]) <= start:
+            break
+        start = out[-1].t + interval * 60
+        time.sleep(1)
+    out.sort(key=lambda c: c.t)
+    return out[:-1]
+
+
 def fetch_price(pair):
     res = _get("Ticker", {"pair": pair})
     key = next(k for k in res if k != "last")
@@ -97,22 +120,28 @@ def signal(cfg, candles, position, cooldown_until):
     i = len(candles) - 1
     close = candles[i].c
     if position:
-        if close < position["stop"]:
-            return "exit", {"why": "stop"}
         _, exit_low = channel(candles, i, cfg["exit_lookback"])
         if exit_low is not None and close < exit_low:
             return "exit", {"why": "channel"}
         return None, {}
     if candles[i].t < cooldown_until:
         return None, {}
-    trend = ema([c.c for c in candles], cfg["trend_ema"])[i]
+    series = ema([c.c for c in candles], cfg["trend_ema"])
+    trend, prior = series[i], series[max(0, i - 10)]
     a = atr(candles, cfg["atr_period"])[i]
     upper, _ = channel(candles, i, cfg["entry_lookback"])
-    if trend is None or a is None or upper is None:
+    if trend is None or prior is None or a is None or upper is None:
+        return None, {}
+    if trend <= prior:
         return None, {}
     if close > upper and close > trend:
         return "enter", {"atr": a}
     return None, {}
+
+
+def trail(cfg, pos, close, a):
+    if a:
+        pos["stop"] = max(pos["stop"], close - a * cfg["atr_stop_mult"])
 
 
 def size_position(cfg, eq, cash, price, atr_value):
@@ -235,9 +264,12 @@ def run_once(cfg):
             check_day(state, eq, latest.t)
 
             pos = state["positions"].get(pair)
-            if pos and fetch_price(pair) <= pos["stop"]:
-                close_position(cfg, state, pair, pos["stop"], latest.t, "stop hit")
-                pos = None
+            if pos:
+                if fetch_price(pair) <= pos["stop"]:
+                    close_position(cfg, state, pair, pos["stop"], latest.t, "stop hit")
+                    pos = None
+                else:
+                    trail(cfg, pos, latest.c, atr(candles, cfg["atr_period"])[-1])
             if risk_halted(cfg, state, eq):
                 note(state, "daily loss limit reached, standing down until tomorrow")
                 continue
@@ -255,8 +287,8 @@ def run_once(cfg):
 
 
 def backtest(cfg):
-    data = {p: fetch_ohlc(p, cfg["interval_minutes"]) for p in cfg["pairs"]}
-    warm = max(cfg["trend_ema"], cfg["entry_lookback"], cfg["atr_period"]) + 2
+    data = {p: history(p, cfg["interval_minutes"], cfg["history_days"]) for p in cfg["pairs"]}
+    warm = max(cfg["trend_ema"], cfg["entry_lookback"], cfg["atr_period"]) + 12
     timeline = {}
     for pair, candles in data.items():
         for i in range(warm, len(candles)):
@@ -274,9 +306,12 @@ def backtest(cfg):
             state["equity_now"] = equity(state, prices)
             check_day(state, state["equity_now"], ts)
             pos = state["positions"].get(pair)
-            if pos and candles[-1].l <= pos["stop"]:
-                close_position(cfg, state, pair, pos["stop"], ts, "stop hit")
-                pos = None
+            if pos:
+                if candles[-1].l <= pos["stop"]:
+                    close_position(cfg, state, pair, pos["stop"], ts, "stop hit")
+                    pos = None
+                else:
+                    trail(cfg, pos, candles[-1].c, atr(candles, cfg["atr_period"])[-1])
             if pending.get(pair) == "buy" and pair not in state["positions"]:
                 open_position(cfg, state, pair, candles[-1].o, pending_atr.pop(pair, 0), ts)
             elif pending.get(pair) == "sell" and pair in state["positions"]:
@@ -321,13 +356,4 @@ def backtest(cfg):
     print(f"closed trades  {len(pnls)}")
     print(f"win rate       {(wins / len(pnls) * 100) if pnls else 0:.1f}%")
     print(f"profit factor  {(gw / gl) if gl else float('inf'):.2f}")
-    print(f"fees paid      {sum(t['fee'] for t in state['trades']):.2f} GBP")
-
-
-if __name__ == "__main__":
-    mode = sys.argv[1] if len(sys.argv) > 1 else "run"
-    config = load_config()
-    if mode == "backtest":
-        backtest(config)
-    else:
-        run_once(config)
+    print(f"f
