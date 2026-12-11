@@ -1,0 +1,15 @@
+{
+  "cash": 100.0,
+  "positions": {},
+  "trades": [],
+  "equity_high": 100.0,
+  "day": "2026-12-10",
+  "day_start_equity": 100.0,
+  "halted_day": "",
+  "cooldowns": {},
+  "last_seen": {
+    "XBTGBP": 1796860800
+  },
+  "log": [],
+  "equity_now": 100.0
+}
