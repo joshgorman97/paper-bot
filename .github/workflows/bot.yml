@@ -22,6 +22,19 @@ jobs:
         with:
           python-version: "3.12"
       - run: python bot.py ${{ github.event.inputs.mode || 'run' }}
+      - name: notify discord
+        if: ${{ github.event.inputs.mode != 'backtest' && secrets.DISCORD_WEBHOOK != '' }}
+        run: |
+          if [ -s notify.txt ]; then
+            MSG=$(python -c "import json;print(json.dumps({'content':open('notify.txt').read()[:1900]}))")
+            curl -sS -H "Content-Type: application/json" -d "$MSG" "${{ secrets.DISCORD_WEBHOOK }}"
+          fi
+      - name: notify failure
+        if: failure() && secrets.DISCORD_WEBHOOK != ''
+        run: |
+          curl -sS -H "Content-Type: application/json" \
+            -d '{"content":"paper-bot run FAILED - check the Actions log"}' \
+            "${{ secrets.DISCORD_WEBHOOK }}"
       - name: save state
         if: ${{ github.event.inputs.mode != 'backtest' }}
         run: |
