@@ -1,7 +1,7 @@
 {
   "pairs": ["XBTGBP"],
   "interval_minutes": 1440,
-  "history_days": 730,
+  "history_days": 1800,
   "starting_cash": 100.0,
   "risk_per_trade_pct": 2.0,
   "max_position_pct": 35.0,
