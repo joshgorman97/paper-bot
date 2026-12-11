@@ -139,9 +139,9 @@ def signal(cfg, candles, position, cooldown_until):
     trend, prior = series[i], series[max(0, i - 10)]
     a = atr(candles, cfg["atr_period"])[i]
     upper, _ = channel(candles, i, cfg["entry_lookback"])
-    if trend is None or prior is None or a is None or upper is None:
+    if trend is None or a is None or upper is None:
         return None, {}
-    if trend <= prior:
+    if cfg.get("require_rising") and (prior is None or trend <= prior):
         return None, {}
     if close > upper and close > trend:
         return "enter", {"atr": a}
