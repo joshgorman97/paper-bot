@@ -356,4 +356,13 @@ def backtest(cfg):
     print(f"closed trades  {len(pnls)}")
     print(f"win rate       {(wins / len(pnls) * 100) if pnls else 0:.1f}%")
     print(f"profit factor  {(gw / gl) if gl else float('inf'):.2f}")
-    print(f"f
+    print(f"fees paid      {sum(t['fee'] for t in state['trades']):.2f} GBP")
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "run"
+    config = load_config()
+    if mode == "backtest":
+        backtest(config)
+    else:
+        run_once(config)
