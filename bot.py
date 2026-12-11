@@ -14,6 +14,7 @@ from dataclasses import dataclass
 API = "https://api.kraken.com/0/public"
 COINBASE = "https://api.exchange.coinbase.com"
 STATE = "state.json"
+EVENTS = []
 
 
 @dataclass(slots=True)
@@ -207,6 +208,7 @@ def save_state(state):
 def note(state, msg):
     line = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}"
     print(line)
+    EVENTS.append(msg)
     state["log"].append(line)
     state["log"] = state["log"][-500:]
 
@@ -304,6 +306,9 @@ def run_once(cfg):
         except Exception as exc:
             note(state, f"{pair}: error {exc}")
         time.sleep(1)
+    if EVENTS:
+        with open("notify.txt", "w") as fh:
+            fh.write("\n".join(EVENTS) + f"\nequity {equity(state, prices):.2f} GBP")
     save_state(state)
 
 
