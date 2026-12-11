@@ -294,6 +294,10 @@ def backtest(cfg):
         for i in range(warm, len(candles)):
             timeline.setdefault(candles[i].t, []).append((pair, i))
 
+    first_pair = cfg["pairs"][0]
+    bench_open = data[first_pair][warm].c
+    bench_close = data[first_pair][-1].c
+
     state = default_state(cfg)
     pending, pending_atr, curve = {}, {}, []
     last = {p: c[-1].c for p, c in data.items()}
@@ -351,6 +355,7 @@ def backtest(cfg):
     print(f"candles        {len(curve)}")
     print(f"start / end    {start:.2f} -> {end:.2f} GBP")
     print(f"total return   {(end / start - 1) * 100:+.2f}%")
+    print(f"buy & hold     {(bench_close / bench_open - 1) * 100:+.2f}%")
     print(f"max drawdown   {max_dd:.2f}%")
     print(f"sharpe (ann.)  {sharpe:.2f}")
     print(f"closed trades  {len(pnls)}")
