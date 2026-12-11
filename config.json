@@ -1,0 +1,18 @@
+{
+  "pairs": ["XBTGBP", "ETHGBP"],
+  "interval_minutes": 240,
+  "starting_cash": 100.0,
+  "risk_per_trade_pct": 1.0,
+  "max_position_pct": 35.0,
+  "max_concurrent_positions": 2,
+  "daily_loss_limit_pct": 3.0,
+  "atr_period": 14,
+  "atr_stop_mult": 2.0,
+  "entry_lookback": 20,
+  "exit_lookback": 10,
+  "trend_ema": 50,
+  "cooldown_candles": 3,
+  "taker_fee_pct": 0.40,
+  "slippage_pct": 0.05,
+  "min_notional": 5.0
+}
