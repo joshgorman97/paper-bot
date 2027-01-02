@@ -3,12 +3,12 @@
   "positions": {},
   "trades": [],
   "equity_high": 100.0,
-  "day": "2026-12-31",
+  "day": "2027-01-01",
   "day_start_equity": 100.0,
   "halted_day": "",
   "cooldowns": {},
   "last_seen": {
-    "XBTGBP": 1798675200
+    "XBTGBP": 1798761600
   },
   "log": [],
   "equity_now": 100.0
